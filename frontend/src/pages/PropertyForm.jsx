@@ -11,8 +11,6 @@ const PropertyForm = () => {
 
   const { user } = useAuth();
   const navigate = useNavigate();
-  const fileInputRef = useRef(null);
-
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
@@ -20,10 +18,9 @@ const PropertyForm = () => {
   const [country, setCountry] = useState('Cameroun');
   const [propertyType, setPropertyType] = useState('Apartment');
 
-  // Unified images list: each item is { url: string, source: 'upload'|'url' }
+  // Unified images list: each item is { url: string, source: 'url' }
   const [images, setImages] = useState([]);
   const [urlInput, setUrlInput] = useState('');
-  const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
 
   const [loading, setLoading] = useState(isEditMode);
@@ -62,47 +59,7 @@ const PropertyForm = () => {
     fetchProperty();
   }, [id, isEditMode, navigate, user]);
 
-  // ─── File Upload Handler ───────────────────────────────────────────────────
-  const handleFileChange = async (e) => {
-    const files = Array.from(e.target.files);
-    if (!files.length) return;
 
-    setUploading(true);
-    setUploadError('');
-
-    const token = localStorage.getItem('propspace_token');
-    const newImages = [];
-
-    for (const file of files) {
-      if (file.size > 5 * 1024 * 1024) {
-        setUploadError(`"${file.name}" exceeds 5MB limit and was skipped.`);
-        continue;
-      }
-      const formData = new FormData();
-      formData.append('image', file);
-
-      try {
-        const res = await fetch(`${API_BASE}/upload`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-          body: formData,
-        });
-        const data = await res.json();
-        if (data.success) {
-          newImages.push({ url: data.url, source: 'upload' });
-        } else {
-          setUploadError(data.message || 'Upload failed for one file.');
-        }
-      } catch {
-        setUploadError('Network error during upload. Please try again.');
-      }
-    }
-
-    setImages(prev => [...prev, ...newImages]);
-    setUploading(false);
-    // Reset file input so same file can be re-selected
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
 
   // ─── URL Add Handler ──────────────────────────────────────────────────────
   const handleAddUrl = () => {
@@ -131,7 +88,7 @@ const PropertyForm = () => {
     if (!city || city.trim().length === 0) errors.city = 'City is required';
     if (!country || country.trim().length === 0) errors.country = 'Country is required';
     if (!propertyType) errors.propertyType = 'Property type is required';
-    if (images.length === 0) errors.images = 'Add at least one image (upload or URL)';
+    if (images.length === 0) errors.images = 'Add at least one image URL';
 
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
@@ -290,45 +247,18 @@ const PropertyForm = () => {
 
         {/* ─── IMAGES ─────────────────────────────────── */}
         <div className="form-group">
-          <label className="form-label">Property Images</label>
+          <label className="form-label">Property Images URL</label>
 
-          {/* Drop zone / file picker */}
-          <div className="image-upload-area" onClick={() => fileInputRef.current?.click()}>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/jpg,image/png,image/gif,image/webp"
-              multiple
-              onChange={handleFileChange}
-              onClick={e => e.stopPropagation()}
-              disabled={isSubmitting || uploading}
-              style={{ display: 'none' }}
-            />
-            <div className="image-upload-text">Click to upload from your device</div>
-            <div className="image-upload-hint">JPG, PNG, GIF, WebP — max 5 MB each</div>
-          </div>
-
-          {/* Upload progress indicator */}
-          {uploading && (
-            <div className="upload-progress" style={{ marginTop: '0.6rem' }}>
-              <div className="upload-spinner"></div>
-              <span>Uploading image…</span>
-            </div>
-          )}
-
-          {/* Upload / URL error */}
+          {/* URL error */}
           {uploadError && (
-            <div className="form-error" style={{ marginTop: '0.4rem' }}>{uploadError}</div>
+            <div className="form-error" style={{ marginBottom: '0.4rem' }}>{uploadError}</div>
           )}
-
-          {/* OR: Enter URL manually */}
-          <div className="divider-text">or add image URL</div>
 
           <div className="image-url-row">
             <input
               type="text"
               className="form-input"
-              placeholder="https://images.unsplash.com/…  (optional)"
+              placeholder="https://images.unsplash.com/…  (required)"
               value={urlInput}
               onChange={e => { setUrlInput(e.target.value); setUploadError(''); }}
               disabled={isSubmitting}
@@ -379,7 +309,7 @@ const PropertyForm = () => {
             type="submit"
             className="btn btn-primary"
             style={{ flexGrow: 1 }}
-            disabled={isSubmitting || uploading}
+            disabled={isSubmitting}
           >
             {isSubmitting ? 'Saving…' : isEditMode ? 'Update Listing' : 'Publish Property'}
           </button>

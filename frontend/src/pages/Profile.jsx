@@ -13,44 +13,7 @@ const Profile = () => {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileFieldErrors, setProfileFieldErrors] = useState({});
 
-  const fileInputRef = useRef(null);
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState('');
 
-  const handleAvatarFileChange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    if (file.size > 5 * 1024 * 1024) {
-      setUploadError('Image size exceeds 5MB limit.');
-      return;
-    }
-
-    setUploading(true);
-    setUploadError('');
-
-    const token = localStorage.getItem('propspace_token');
-    const formData = new FormData();
-    formData.append('image', file);
-
-    try {
-      const res = await fetch('http://localhost:5000/api/upload', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: formData,
-      });
-      const data = await res.json();
-      if (data.success) {
-        setAvatar(data.url);
-      } else {
-        setUploadError(data.message || 'Upload failed.');
-      }
-    } catch (err) {
-      setUploadError('Network error during upload. Please try again.');
-    } finally {
-      setUploading(false);
-    }
-  };
 
   // Password change states
   const [currentPassword, setCurrentPassword] = useState('');
@@ -65,6 +28,9 @@ const Profile = () => {
     const errors = {};
     if (phone && !/^\+?[0-9\s-]{7,15}$/.test(phone.trim())) {
       errors.phone = 'Please enter a valid phone number (7-15 digits)';
+    }
+    if (!avatar || avatar.trim() === '') {
+      errors.avatar = 'Avatar URL is required';
     }
     setProfileFieldErrors(errors);
     return Object.keys(errors).length === 0;
@@ -156,34 +122,21 @@ const Profile = () => {
           )}
 
           <div className="avatar-preview-container">
-            <div className="avatar-upload-zone" onClick={() => fileInputRef.current?.click()}>
-              <input 
-                ref={fileInputRef}
-                type="file" 
-                accept="image/jpeg,image/jpg,image/png,image/gif,image/webp"
-                onChange={handleAvatarFileChange} 
-                onClick={e => e.stopPropagation()}
-                disabled={profileSaving || uploading}
-                style={{ display: 'none' }}
-              />
+            <div className="avatar-upload-zone">
               <img 
                 src={avatar || 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png'} 
-                alt="avatar upload" 
+                alt="avatar" 
                 className="avatar-upload-img"
+                style={{ cursor: 'default' }}
                 onError={(e) => {
                   e.target.src = 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png';
                 }}
               />
-              <div className="avatar-upload-overlay">
-                <span>Upload</span>
-              </div>
             </div>
             
             <div className="avatar-preview-details">
               <span style={{ fontWeight: 600, fontSize: '1.05rem' }}>{user?.username}</span>
               <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{user?.email}</span>
-              {uploading && <span style={{ fontSize: '0.85rem', color: 'var(--color-primary)', display: 'block', marginTop: '0.2rem' }}>Uploading...</span>}
-              {uploadError && <span style={{ fontSize: '0.85rem', color: 'var(--color-danger)', display: 'block', marginTop: '0.2rem' }}>{uploadError}</span>}
             </div>
           </div>
 
@@ -214,6 +167,22 @@ const Profile = () => {
                 disabled={profileSaving}
               />
               {profileFieldErrors.phone && <div className="form-error">{profileFieldErrors.phone}</div>}
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Avatar URL (required)</label>
+              <input
+                type="text"
+                className="form-input"
+                placeholder="https://..."
+                value={avatar}
+                onChange={(e) => {
+                  setAvatar(e.target.value);
+                  if (profileFieldErrors.avatar) setProfileFieldErrors(prev => ({ ...prev, avatar: '' }));
+                }}
+                disabled={profileSaving}
+              />
+              {profileFieldErrors.avatar && <div className="form-error">{profileFieldErrors.avatar}</div>}
             </div>
 
             <button 
